@@ -29,10 +29,16 @@ from src.data import MAX_BATCH, MAX_TEXT_CHARS  # noqa: E402
 API_URL = os.getenv("SENTIMENT_API_URL", "http://localhost:8000").rstrip("/")
 REPORTS = ROOT / "reports"
 LABELS = ["negative", "neutral", "positive"]
-LABEL_ID = {"negative": "😞 Negatif", "neutral": "😐 Netral", "positive": "😊 Positif"}
+LABEL_ID = {"negative": "Negatif", "neutral": "Netral", "positive": "Positif"}
 MODEL_NAMES = {"baseline": "TF-IDF + LogReg", "indobert": "IndoBERT"}
 # Warna kategorikal tetap per model (slot 1 & 2 palet referensi) — tidak pernah berganti.
 MODEL_COLORS = {"TF-IDF + LogReg": "#2a78d6", "IndoBERT": "#eb6834"}
+# Tema Medali: satu koin per kelas. Varian *_TEXT lebih terang supaya terbaca di latar gelap.
+MEDAL = {"negative": "#E0342F", "neutral": "#F2C230", "positive": "#3FB54A"}
+MEDAL_TEXT = {"negative": "#FF8A84", "neutral": "#F6D36A", "positive": "#7BDB84"}
+MODEL_FILL = {"baseline": "#2a78d6", "indobert": "#eb6834"}
+MODEL_TEXT = {"baseline": "#6FA8EE", "indobert": "#F28D5E"}
+MODEL_RGB = {"baseline": "42,120,214", "indobert": "200,84,36"}  # untuk confusion matrix
 MAX_ROWS = 1000  # batas jumlah review per batch di demo
 EXAMPLES = [
     "pengirimannya cepat, packing rapi, barang original. mantap!",
@@ -42,7 +48,7 @@ EXAMPLES = [
     "wah hebat banget, pesanan saya hilang dua kali",
 ]
 
-st.set_page_config(page_title="Sentimen Review Indonesia", page_icon="💬", layout="wide")
+st.set_page_config(page_title="Sentimen Review Indonesia", page_icon=":material/toll:", layout="wide")
 
 
 # ---------- Backend: API dengan fallback model lokal ----------
@@ -142,7 +148,7 @@ def predict(texts: list[str]) -> dict[str, dict]:
             return _predict_chunks(texts, _predict_api)
         except (requests.RequestException, ValueError, KeyError) as e:
             api_models.clear()  # cek ulang /health di rerun berikutnya
-            st.toast(f"API gagal ({type(e).__name__}), beralih ke model lokal.", icon="⚠️")
+            st.toast(f"API gagal ({type(e).__name__}), beralih ke model lokal.", icon=":material/warning:")
     return _predict_chunks(texts, _predict_local)
 
 
@@ -174,17 +180,141 @@ def model_color_scale():
     return alt.Scale(domain=list(MODEL_COLORS), range=list(MODEL_COLORS.values()))
 
 
+# ---------- Tema Medali: CSS dan potongan HTML ----------
+THEME_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+/* Strip tiga warna di atas halaman (batas tegas, bukan gradasi). */
+[data-testid="stHeader"] {
+  background: linear-gradient(90deg, #E0342F 0 33.33%, #F2C230 33.33% 66.66%, #3FB54A 66.66%) top / 100% 6px no-repeat, #0B0B0F;
+}
+h1, h2, h3, [data-testid="stTab"] p { text-transform: uppercase; letter-spacing: .03em; }
+[data-testid="stTab"] p { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 15px; }
+[data-testid="stMetricValue"] { font-family: 'Chakra Petch', sans-serif; }
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] p {
+  color: #0B0B0F; font-family: 'Chakra Petch', sans-serif; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em;
+}
+.mono { font-family: 'JetBrains Mono', monospace; }
+.muted { color: #A6A3B0; }
+.kicker { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 13px;
+  letter-spacing: .16em; text-transform: uppercase; color: #E8C25A; }
+.medali-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 16px; padding-bottom: 8px; }
+.medali-brand { display: flex; align-items: center; gap: 14px; }
+.medali-logo { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #D4A73A; background: #0B0B0F;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex-shrink: 0; }
+.medali-logo span { width: 10px; height: 10px; border-radius: 50%; }
+.medali-title { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1;
+  text-transform: uppercase; letter-spacing: .03em; color: #F4F1E8; }
+.medali-sub { font-size: 14px; color: #A6A3B0; margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid #3A3644; background: #16161D; font-size: 13px; color: #D9D5E0; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+.medali-card { background: #16161D; border: 1px solid #2A2A35; border-radius: 16px; padding: 22px;
+  display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  font-weight: 700; font-size: 15px; color: #F4F1E8; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+.card-body { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.coins { display: flex; flex-direction: column; gap: 8px; }
+.coin-row { display: flex; align-items: center; gap: 12px; opacity: .38; }
+.coin-row.on { opacity: 1; }
+.coin { width: 48px; height: 48px; border-radius: 50%; border: 3px solid #8C7440; flex-shrink: 0;
+  box-shadow: inset 0 0 0 5px rgba(0,0,0,.22); }
+.coin-row.on .coin { border-color: #E8C25A; }
+.coin-label { display: flex; flex-direction: column; font-size: 13px; color: #D9D5E0; }
+.coin-label b { font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #F4F1E8; }
+.coin-row.on .coin-label { font-weight: 700; color: #F4F1E8; }
+.verdict { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px;
+  padding-left: 24px; border-left: 1px solid #2A2A35; font-size: 14px; color: #D9D5E0; }
+.verdict-label { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 40px; line-height: 1;
+  text-transform: uppercase; }
+.bar { height: 8px; border-radius: 999px; background: #2A2A35; }
+.bar > div { height: 8px; border-radius: 999px; }
+.banner { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 12px;
+  background: #221C0C; border: 1px solid #8A6D1E; color: #F6DE95; font-size: 15px; line-height: 1.5; }
+.banner strong { font-family: 'Chakra Petch', sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.mini-coins { display: flex; flex-shrink: 0; }
+.mini-coins span { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #D4A73A; }
+.mini-coins span + span { margin-left: -8px; }
+.cm { display: grid; grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cm .h { font-size: 12px; font-weight: 600; color: #A6A3B0; display: flex; align-items: center;
+  justify-content: center; gap: 6px; }
+.cm .r { font-size: 13px; font-weight: 600; color: #D9D5E0; display: flex; align-items: center; gap: 8px; }
+.cm .c { height: 60px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 700; color: #FFFFFF; }
+.dot-coin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #D4A73A; flex-shrink: 0; }
+</style>
+"""
+
+
+def pct(x: float, digits: int = 1) -> str:
+    """Persen gaya Indonesia: koma desimal (0.886 -> '88,6%')."""
+    return f"{x * 100:.{digits}f}%".replace(".", ",")
+
+
+def medal_card(name: str, pred: dict, latency_ms: float) -> str:
+    """Kartu hasil satu model: tumpukan tiga koin, koin prediksi menyala."""
+    label, conf = pred["label"], pred["confidence"]
+    latency = f"{latency_ms:.1f} ms".replace(".", ",")
+    rows = "".join(
+        f'<div class="coin-row{" on" if l == label else ""}">'
+        f'<span class="coin" style="background:{MEDAL[l]};'
+        f'{f"box-shadow:inset 0 0 0 5px rgba(0,0,0,.22),0 0 20px {MEDAL[l]}99" if l == label else ""}"></span>'
+        f'<span class="coin-label">{LABEL_ID[l]}<b>{pct(pred["probabilities"][l], 0)}</b></span></div>'
+        for l in LABELS
+    )
+    return (
+        '<div class="medali-card">'
+        f'<div class="card-head"><span><i class="swatch" style="background:{MODEL_FILL[name]}"></i>'
+        f'{MODEL_NAMES[name]}</span><span class="mono muted">{latency}</span></div>'
+        f'<div class="card-body"><div class="coins">{rows}</div>'
+        '<div class="verdict"><span class="muted">Koin menyala</span>'
+        f'<span class="verdict-label" style="color:{MEDAL_TEXT[label]}">{LABEL_ID[label]}</span>'
+        f'<span>Keyakinan <b class="mono">{pct(conf)}</b></span>'
+        f'<div class="bar"><div style="width:{conf * 100:.1f}%;background:{MODEL_FILL[name]}"></div></div>'
+        '</div></div></div>'
+    )
+
+
+def confusion_html(name: str, matrix: list[list[int]]) -> str:
+    """Confusion matrix sebagai grid koin; warna makin pekat = porsi makin besar dalam barisnya."""
+    cells = ['<span></span>'] + [
+        f'<span class="h"><i class="dot-coin" style="background:{MEDAL[l]}"></i>{LABEL_ID[l]}</span>'
+        for l in LABELS
+    ]
+    for i, row in enumerate(matrix):
+        total = sum(row) or 1
+        cells.append(f'<span class="r"><i class="dot-coin" style="background:{MEDAL[LABELS[i]]}"></i>'
+                     f'{LABEL_ID[LABELS[i]]}</span>')
+        for j, v in enumerate(row):
+            border = "2px solid #D4A73A" if i == j else "1px solid #2A2A35"
+            cells.append(f'<span class="c" style="background:rgba({MODEL_RGB[name]},'
+                         f'{0.08 + v / total * 0.82:.3f});border:{border}">{v}</span>')
+    return (f'<div class="card-head" style="margin-bottom:10px"><span><i class="swatch" '
+            f'style="background:{MODEL_FILL[name]}"></i>{MODEL_NAMES[name]}</span></div>'
+            f'<div class="cm">{"".join(cells)}</div>')
+
+
 # ---------- Header ----------
-st.title("💬 Analisis Sentimen Review Bahasa Indonesia")
-st.caption(
-    "Membandingkan baseline **TF-IDF + Logistic Regression** dengan **IndoBERT** "
-    "(`indobenchmark/indobert-base-p1`, fine-tuned pada dataset SmSA/IndoNLU)."
-)
-if api_models():
-    backend = f"API `{API_URL}`"
+st.html(THEME_CSS)
+api_ok = bool(api_models())
+if api_ok:
+    backend, dot = f'API <span class="mono">{API_URL.split("//")[-1]}</span>', "#3FB54A"
 else:
     backend = "model lokal" + (" (API tidak terhubung)" if API_URL else "")
-st.caption(f"Backend: {backend}")
+    dot = "#F2C230"
+st.html(
+    '<div class="medali-head"><div class="medali-brand">'
+    '<div class="medali-logo" aria-hidden="true"><span style="background:#E0342F"></span>'
+    '<span style="background:#F2C230"></span><span style="background:#3FB54A"></span></div>'
+    '<div><div class="medali-title">Sentimen Review Indonesia</div>'
+    '<div class="medali-sub">Baseline TF-IDF + Logistic Regression vs IndoBERT '
+    '(indobenchmark/indobert-base-p1) · dataset SmSA (IndoNLU)</div></div></div>'
+    f'<span class="pill"><span class="dot" style="background:{dot};box-shadow:0 0 8px {dot}"></span>'
+    f'Backend: {backend}</span></div>'
+)
 
 models_ready = available_models()
 if "indobert" not in models_ready:
@@ -194,13 +324,17 @@ if "indobert" not in models_ready:
         "`scripts/train_indobert.py` atau set env `INDOBERT_MODEL=<user>/<repo>` (lihat DEPLOY.md)."
     )
 
-tab_single, tab_batch, tab_compare = st.tabs(["🔍 Coba Prediksi", "📄 Batch", "📊 Perbandingan Model"])
+tab_single, tab_batch, tab_compare = st.tabs(["Coba Prediksi", "Batch", "Perbandingan Model"])
 
 # ---------- Tab 1: satu teks ----------
 with tab_single:
     if "text" not in st.session_state:
         st.session_state.text = EXAMPLES[0]
 
+    st.html('<span class="kicker">Masukkan review · pindai · baca kombinasinya</span>')
+    st.markdown("## Satu review, tiga medali")
+    st.caption("Setiap model menyalakan satu dari tiga koin: merah untuk Negatif, kuning untuk Netral, "
+               "hijau untuk Positif.")
     st.write("Contoh cepat:")
     cols = st.columns(len(EXAMPLES))
     for col, ex in zip(cols, EXAMPLES):
@@ -221,45 +355,33 @@ with tab_single:
         res = st.session_state.single_res
         shown = list(res)
 
-        for col, name in zip(st.columns(len(shown)), shown):
-            p = res[name]["predictions"][0]
-            with col.container(border=True):
-                st.markdown(f"**{MODEL_NAMES[name]}**")
-                st.markdown(f"### {LABEL_ID[p['label']]}")
-                st.progress(p["confidence"], text=f"Confidence {p['confidence']:.1%}")
-                st.caption(f"Latensi: {res[name]['latency_ms']:.1f} ms")
-
         if len(shown) == 2:
             b, i = (res[m]["predictions"][0]["label"] for m in shown)
             if b != i:
-                st.warning(f"Kedua model **berbeda pendapat**: baseline → {LABEL_ID[b]}, IndoBERT → {LABEL_ID[i]}.")
+                st.html(
+                    '<div class="banner" role="status"><span class="mini-coins" aria-hidden="true">'
+                    f'<span style="background:{MEDAL[b]}"></span><span style="background:{MEDAL[i]}"></span></span>'
+                    '<div><strong>Kombinasi tidak cocok.</strong> '
+                    f'Baseline menyalakan koin <b>{LABEL_ID[b]}</b>, IndoBERT menyalakan koin '
+                    f'<b>{LABEL_ID[i]}</b>. Kalimat ironis sering mengecoh model yang hanya menghitung kata.'
+                    '</div></div>'
+                )
 
-        rows = [
-            {"Model": MODEL_NAMES[m], "Kelas": LABEL_ID[k], "Probabilitas": v}
-            for m in shown for k, v in res[m]["predictions"][0]["probabilities"].items()
-        ]
-        chart = (
-            alt.Chart(pd.DataFrame(rows), title="Probabilitas tiap kelas")
-            .mark_bar(cornerRadiusEnd=4)
-            .encode(
-                y=alt.Y("Kelas:N", sort=[LABEL_ID[l] for l in LABELS], title=None,
-                        scale=alt.Scale(paddingInner=0.3)),
-                yOffset=alt.YOffset("Model:N", sort=list(MODEL_COLORS), scale=alt.Scale(paddingInner=0.15)),
-                x=alt.X("Probabilitas:Q", scale=alt.Scale(domain=[0, 1]), axis=alt.Axis(format="%", tickCount=5)),
-                color=alt.Color("Model:N", scale=model_color_scale(), legend=alt.Legend(orient="top", title=None)),
-                tooltip=["Model", "Kelas", alt.Tooltip("Probabilitas:Q", format=".1%")],
-            )
-            .properties(height=alt.Step(22))
-        )
-        st.altair_chart(chart, width="stretch")
+        # Probabilitas tiap kelas tertulis di samping koinnya, jadi tidak perlu chart terpisah.
+        for col, name in zip(st.columns(len(shown)), shown):
+            with col:
+                st.html(medal_card(name, res[name]["predictions"][0], res[name]["latency_ms"]))
 
 # ---------- Tab 2: batch ----------
 with tab_batch:
-    st.write("Tempel beberapa review (satu per baris) atau unggah CSV dengan kolom `text`.")
+    st.html('<span class="kicker">Pindai banyak sekaligus</span>')
+    st.markdown("## Kumpulkan semua medalinya")
+    st.caption("Tempel beberapa review (satu per baris) atau unggah CSV dengan kolom `text` "
+               "(pemisah `,` atau `;`).")
     raw = st.text_area("Review (satu per baris)", height=150, value="\n".join(EXAMPLES))
     upload = st.file_uploader("…atau unggah CSV", type="csv")
 
-    if st.button("Prediksi semua", type="primary"):
+    if st.button("Pindai semua", type="primary", icon=":material/toll:"):
         st.session_state.pop("batch", None)
         texts, error = [], None
         if upload is not None:
@@ -312,7 +434,8 @@ with tab_batch:
         a, b, c = st.columns(3)
         a.metric("Jumlah review", len(df))
         if "sepakat" in df:
-            b.metric("Model sepakat", f"{df['sepakat'].mean():.0%}")
+            b.metric("Kombinasi cocok", pct(df["sepakat"].mean(), 0),
+                     f"{int(df['sepakat'].sum())} dari {len(df)} review", delta_color="off")
         c.metric("Latensi total (" + " / ".join(MODEL_NAMES[m] for m in shown) + ")",
                  " / ".join(f"{batch['latency'][m]:.0f}" for m in shown) + " ms")
 
@@ -334,8 +457,8 @@ with tab_batch:
             width="stretch",
         )
         st.dataframe(df, width="stretch", hide_index=True)
-        st.download_button("⬇️ Unduh hasil (CSV)", df.to_csv(index=False).encode("utf-8-sig"),
-                           "hasil_sentimen.csv", "text/csv")
+        st.download_button("Unduh hasil (CSV)", df.to_csv(index=False).encode("utf-8-sig"),
+                           "hasil_sentimen.csv", "text/csv", icon=":material/download:")
 
 # ---------- Tab 3: perbandingan ----------
 with tab_compare:
@@ -344,11 +467,20 @@ with tab_compare:
         st.info("Jalankan `scripts/train_baseline.py` dan `scripts/train_indobert.py` dulu untuk melihat perbandingan.")
     else:
         base, bert = metrics["baseline"]["test"], metrics["indobert"]["test"]
-        st.subheader("Hasil di split test SmSA (500 review)")
-        a, b, c = st.columns(3)
-        a.metric("Macro-F1 IndoBERT", f"{bert['macro_f1']:.1%}", f"{(bert['macro_f1'] - base['macro_f1']) * 100:+.1f} poin vs baseline")
-        b.metric("Akurasi IndoBERT", f"{bert['accuracy']:.1%}", f"{(bert['accuracy'] - base['accuracy']) * 100:+.1f} poin vs baseline")
-        c.metric("Macro-F1 baseline", f"{base['macro_f1']:.1%}")
+
+        def poin(x: float) -> str:
+            return f"{x * 100:+.1f} poin".replace(".", ",")
+
+        n_test = sum(map(sum, base["confusion_matrix"]["matrix"]))
+        st.html(f'<span class="kicker">Split test SmSA · {n_test} review</span>')
+        st.markdown(f"## IndoBERT unggul {poin(bert['macro_f1'] - base['macro_f1'])} macro-F1")
+        gains = {l: bert["report"][l]["f1-score"] - base["report"][l]["f1-score"] for l in LABELS}
+        top = max(gains, key=gains.get)
+        a, b, c, d = st.columns(4)
+        a.metric("Macro-F1 IndoBERT", pct(bert["macro_f1"]), poin(bert["macro_f1"] - base["macro_f1"]) + " vs baseline")
+        b.metric("Akurasi IndoBERT", pct(bert["accuracy"]), poin(bert["accuracy"] - base["accuracy"]) + " vs baseline")
+        c.metric("Macro-F1 baseline", pct(base["macro_f1"]), f"akurasi {pct(base['accuracy'])}", delta_color="off")
+        d.metric("Koin paling terdongkrak", LABEL_ID[top], poin(gains[top]) + " F1")
 
         f1_rows = [
             {"Model": MODEL_NAMES[m], "Metrik": name, "F1": val}
@@ -374,24 +506,23 @@ with tab_compare:
         table = pd.DataFrame([
             {
                 "Model": MODEL_NAMES[m],
-                "Akurasi": f"{metrics[m]['test']['accuracy']:.1%}",
-                "Macro-F1": f"{metrics[m]['test']['macro_f1']:.1%}",
-                **{f"F1 {LABEL_ID[l]}": f"{metrics[m]['test']['report'][l]['f1-score']:.1%}" for l in LABELS},
+                "Akurasi": pct(metrics[m]["test"]["accuracy"]),
+                "Macro-F1": pct(metrics[m]["test"]["macro_f1"]),
+                **{f"F1 {LABEL_ID[l]}": pct(metrics[m]["test"]["report"][l]["f1-score"]) for l in LABELS},
                 "Waktu training": (f"{metrics[m]['train_seconds']:.1f} detik" if metrics[m]["train_seconds"] < 120
-                                   else f"{metrics[m]['train_seconds'] / 60:.1f} menit"),
-                "Inferensi / review": f"{metrics[m]['inference_ms_per_sample']:.2f} ms",
+                                   else f"{metrics[m]['train_seconds'] / 60:.1f} menit").replace(".", ","),
+                "Inferensi / review": f"{metrics[m]['inference_ms_per_sample']:.2f} ms".replace(".", ","),
             }
             for m in MODEL_NAMES
         ])
         st.dataframe(table, width="stretch", hide_index=True)
 
-        st.subheader("Confusion matrix (baris = label asli, kolom = prediksi)")
-        cols = st.columns(2)
+        st.subheader("Confusion matrix")
+        st.caption("Baris = medali asli, kolom = medali tebakan. Makin terang = porsi makin besar dalam barisnya.")
+        cols = st.columns(2, gap="large")
         for col, m in zip(cols, MODEL_NAMES):
-            cm = metrics[m]["test"]["confusion_matrix"]["matrix"]
-            names = [LABEL_ID[l] for l in LABELS]
-            col.markdown(f"**{MODEL_NAMES[m]}**")
-            col.dataframe(pd.DataFrame(cm, index=names, columns=names), width="stretch")
+            with col:
+                st.html(confusion_html(m, metrics[m]["test"]["confusion_matrix"]["matrix"]))
 
         st.caption(
             "Trade-off: IndoBERT jauh lebih akurat, tetapi ~25× lebih lambat per review dan modelnya ~476 MB, "

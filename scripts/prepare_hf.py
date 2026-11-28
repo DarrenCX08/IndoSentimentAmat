@@ -20,6 +20,7 @@ MODEL_DIR = ROOT / "models" / "indobert-smsa"
 
 SPACE_FILES = [
     "app/streamlit_app.py",
+    ".streamlit/config.toml",
     "src/__init__.py",
     "src/data.py",
     "src/baseline.py",

@@ -1,0 +1,27 @@
+# Tema "Medali": latar hitam, bingkai emas, tiga koin (merah = Negatif, kuning = Netral,
+# hijau = Positif). Warna model tetap: baseline #2a78d6, IndoBERT #eb6834.
+# Elemen khusus (koin, header, banner) ada di THEME_CSS pada app/streamlit_app.py.
+[theme]
+base = "dark"
+primaryColor = "#D4A73A"
+backgroundColor = "#0B0B0F"
+secondaryBackgroundColor = "#16161D"
+textColor = "#F4F1E8"
+redColor = "#E0342F"
+yellowColor = "#F2C230"
+greenColor = "#3FB54A"
+blueColor = "#2a78d6"
+orangeColor = "#eb6834"
+linkColor = "#E8C25A"
+borderColor = "#2A2A35"
+dataframeBorderColor = "#2A2A35"
+dataframeHeaderBackgroundColor = "#111117"
+showWidgetBorder = true
+baseRadius = "0.75rem"
+buttonRadius = "full"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+headingFont = "Chakra Petch:https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap"
+headingFontWeights = 700
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"
+metricValueFontWeight = 700
+chartCategoricalColors = ["#2a78d6", "#eb6834", "#E0342F", "#F2C230", "#3FB54A"]

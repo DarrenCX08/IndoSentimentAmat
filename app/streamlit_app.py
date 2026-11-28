@@ -59,19 +59,48 @@ def api_models() -> list[str]:
     return [m for m in MODEL_NAMES if m in loaded] if "baseline" in loaded else []
 
 
-@st.cache_resource(show_spinner="Memuat model lokal…")
+INDOBERT_RETRY_S = 60  # jeda sebelum mencoba memuat ulang IndoBERT setelah gagal
+
+
+@st.cache_resource(show_spinner="Memuat model baseline…")
+def _baseline_model():
+    from src import baseline
+
+    return baseline.load_model()
+
+
+@st.cache_resource(show_spinner="Memuat model IndoBERT…")
+def _indobert_model():
+    # Exception tidak di-cache oleh st.cache_resource, jadi kegagalan (mis. HF Hub sedang
+    # gangguan) akan dicoba lagi; hanya model yang berhasil dimuat yang disimpan.
+    from src.indobert import IndoBertSentiment
+
+    return IndoBertSentiment()
+
+
+@st.cache_resource
+def _indobert_failure() -> dict:
+    """Status gagal terakhir, dibagi antar session: {"at": monotonic, "reason": str} atau {}."""
+    return {}
+
+
 def local_models() -> tuple[dict, str | None]:
     """-> (model yang berhasil dimuat, alasan IndoBERT tidak tersedia atau None)."""
-    from src import baseline
-    from src.indobert import MODEL_SOURCE, IndoBertSentiment, model_configured
+    from src.indobert import MODEL_SOURCE, model_configured
 
-    models = {"baseline": baseline.load_model()}
+    models = {"baseline": _baseline_model()}
     if not model_configured():
         return models, f"model tidak ditemukan di `{MODEL_SOURCE}`"
+    failure = _indobert_failure()
+    if failure and time.monotonic() - failure["at"] < INDOBERT_RETRY_S:
+        return models, failure["reason"]  # jangan coba ulang tiap rerun selama masa jeda
     try:
-        models["indobert"] = IndoBertSentiment()
+        models["indobert"] = _indobert_model()
     except Exception as e:  # noqa: BLE001 — app tetap jalan dengan baseline
-        return models, f"gagal dimuat dari `{MODEL_SOURCE}` ({type(e).__name__})"
+        failure.update(at=time.monotonic(),
+                       reason=f"gagal dimuat dari `{MODEL_SOURCE}` ({type(e).__name__})")
+        return models, failure["reason"]
+    failure.clear()
     return models, None
 
 
@@ -131,9 +160,12 @@ def read_csv_upload(upload) -> pd.DataFrame:
         content = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         content = raw.decode("cp1252", errors="replace")
-    df = pd.read_csv(io.StringIO(content))
-    if "text" not in df.columns.str.strip().str.lower() and ";" in content.split("\n", 1)[0]:
-        df = pd.read_csv(io.StringIO(content), sep=";")
+    # Pemisah ditentukan dari baris header SEBELUM parsing: kalau dicoba `,` dulu, file `;` yang
+    # isi review-nya mengandung koma langsung gagal (ParserError) sebelum sempat dicoba `;`.
+    header = content.split("\n", 1)[0]
+    comma_cols = [c.strip().strip('"').strip().lower() for c in header.split(",")]
+    sep = ";" if ";" in header and "text" not in comma_cols else ","
+    df = pd.read_csv(io.StringIO(content), sep=sep)
     df.columns = df.columns.str.strip().str.lower()
     return df
 

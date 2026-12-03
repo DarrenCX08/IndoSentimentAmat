@@ -21,3 +21,6 @@ reports/_*
 .claude/
 .vscode/
 .idea/
+
+# Rahasia Streamlit (token HF, dll.) jangan sampai ter-commit
+.streamlit/secrets.toml

@@ -8,6 +8,7 @@ baseline saja.
 Jalankan dari root proyek:
     .venv/Scripts/python.exe -m streamlit run app/streamlit_app.py
 """
+import html
 import io
 import json
 import os
@@ -33,12 +34,13 @@ LABEL_ID = {"negative": "Negatif", "neutral": "Netral", "positive": "Positif"}
 MODEL_NAMES = {"baseline": "TF-IDF + LogReg", "indobert": "IndoBERT"}
 # Warna kategorikal tetap per model (slot 1 & 2 palet referensi) — tidak pernah berganti.
 MODEL_COLORS = {"TF-IDF + LogReg": "#2a78d6", "IndoBERT": "#eb6834"}
-# Tema Medali: satu koin per kelas. Varian *_TEXT lebih terang supaya terbaca di latar gelap.
+# Tema Medali: satu koin per kelas.
 MEDAL = {"negative": "#E0342F", "neutral": "#F2C230", "positive": "#3FB54A"}
-MEDAL_TEXT = {"negative": "#FF8A84", "neutral": "#F6D36A", "positive": "#7BDB84"}
 MODEL_FILL = {"baseline": "#2a78d6", "indobert": "#eb6834"}
-MODEL_TEXT = {"baseline": "#6FA8EE", "indobert": "#F28D5E"}
-MODEL_RGB = {"baseline": "42,120,214", "indobert": "200,84,36"}  # untuk confusion matrix
+# Confusion matrix: warna model yang sama dalam bentuk RGB, plus warna angka di sel yang pekat
+# (putih di biru, gelap di oranye) supaya kontrasnya cukup di tema gelap maupun terang.
+MODEL_RGB = {"baseline": "42,120,214", "indobert": "235,104,52"}
+MODEL_STRONG_TEXT = {"baseline": "#FFFFFF", "indobert": "#0B0B0F"}
 MAX_ROWS = 1000  # batas jumlah review per batch di demo
 EXAMPLES = [
     "pengirimannya cepat, packing rapi, barang original. mantap!",
@@ -184,9 +186,12 @@ def model_color_scale():
 THEME_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap');
-/* Strip tiga warna di atas halaman (batas tegas, bukan gradasi). */
+/* Warna teks dan panel diturunkan dari currentColor (warna teks tema aktif), jadi HTML ini tetap
+   terbaca di tema Medali (gelap) maupun tema Light bawaan Streamlit. */
+/* Strip tiga warna di atas halaman (batas tegas, bukan gradasi); warna latar header tidak diubah. */
 [data-testid="stHeader"] {
-  background: linear-gradient(90deg, #E0342F 0 33.33%, #F2C230 33.33% 66.66%, #3FB54A 66.66%) top / 100% 6px no-repeat, #0B0B0F;
+  background-image: linear-gradient(90deg, #E0342F 0 33.33%, #F2C230 33.33% 66.66%, #3FB54A 66.66%);
+  background-size: 100% 6px; background-repeat: no-repeat; background-position: top;
 }
 h1, h2, h3, [data-testid="stTab"] p { text-transform: uppercase; letter-spacing: .03em; }
 [data-testid="stTab"] p { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 15px; }
@@ -196,9 +201,9 @@ h1, h2, h3, [data-testid="stTab"] p { text-transform: uppercase; letter-spacing:
   text-transform: uppercase; letter-spacing: .08em;
 }
 .mono { font-family: 'JetBrains Mono', monospace; }
-.muted { color: #A6A3B0; }
+.muted { color: color-mix(in srgb, currentColor 72%, transparent); }
 .kicker { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 13px;
-  letter-spacing: .16em; text-transform: uppercase; color: #E8C25A; }
+  letter-spacing: .16em; text-transform: uppercase; color: color-mix(in srgb, #D4A73A 55%, currentColor); }
 .medali-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
   gap: 16px; padding-bottom: 8px; }
 .medali-brand { display: flex; align-items: center; gap: 14px; }
@@ -206,44 +211,50 @@ h1, h2, h3, [data-testid="stTab"] p { text-transform: uppercase; letter-spacing:
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex-shrink: 0; }
 .medali-logo span { width: 10px; height: 10px; border-radius: 50%; }
 .medali-title { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.1;
-  text-transform: uppercase; letter-spacing: .03em; color: #F4F1E8; }
-.medali-sub { font-size: 14px; color: #A6A3B0; margin-top: 2px; }
+  text-transform: uppercase; letter-spacing: .03em; }
+.medali-sub { font-size: 14px; margin-top: 2px; color: color-mix(in srgb, currentColor 72%, transparent); }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
-  border: 1px solid #3A3644; background: #16161D; font-size: 13px; color: #D9D5E0; }
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent); font-size: 13px; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
-.medali-card { background: #16161D; border: 1px solid #2A2A35; border-radius: 16px; padding: 22px;
+.medali-card { background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 16px; padding: 22px;
   display: flex; flex-direction: column; gap: 18px; height: 100%; box-sizing: border-box; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  font-weight: 700; font-size: 15px; color: #F4F1E8; }
+  font-weight: 700; font-size: 15px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 .card-body { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
 .coins { display: flex; flex-direction: column; gap: 8px; }
-.coin-row { display: flex; align-items: center; gap: 12px; opacity: .38; }
-.coin-row.on { opacity: 1; }
+.coin-row { display: flex; align-items: center; gap: 12px; }
+/* Hanya koinnya yang diredupkan; label dan angkanya tetap terbaca penuh. */
 .coin { width: 48px; height: 48px; border-radius: 50%; border: 3px solid #8C7440; flex-shrink: 0;
-  box-shadow: inset 0 0 0 5px rgba(0,0,0,.22); }
-.coin-row.on .coin { border-color: #E8C25A; }
-.coin-label { display: flex; flex-direction: column; font-size: 13px; color: #D9D5E0; }
-.coin-label b { font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #F4F1E8; }
-.coin-row.on .coin-label { font-weight: 700; color: #F4F1E8; }
-.verdict { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px;
-  padding-left: 24px; border-left: 1px solid #2A2A35; font-size: 14px; color: #D9D5E0; }
+  box-shadow: inset 0 0 0 5px rgba(0,0,0,.22); opacity: .38; }
+.coin-row.on .coin { border-color: #E8C25A; opacity: 1; }
+.coin-label { display: flex; flex-direction: column; font-size: 13px; }
+.coin-label b { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; }
+.coin-row.on .coin-label { font-weight: 700; }
+.verdict { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 8px; padding-left: 24px;
+  border-left: 1px solid color-mix(in srgb, currentColor 15%, transparent); font-size: 14px; }
 .verdict-label { font-family: 'Chakra Petch', sans-serif; font-weight: 700; font-size: 40px; line-height: 1;
   text-transform: uppercase; }
-.bar { height: 8px; border-radius: 999px; background: #2A2A35; }
+.verdict-label.negative { color: color-mix(in srgb, #E0342F 55%, currentColor); }
+.verdict-label.neutral { color: color-mix(in srgb, #F2C230 55%, currentColor); }
+.verdict-label.positive { color: color-mix(in srgb, #3FB54A 55%, currentColor); }
+.bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); }
 .bar > div { height: 8px; border-radius: 999px; }
 .banner { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 12px;
-  background: #221C0C; border: 1px solid #8A6D1E; color: #F6DE95; font-size: 15px; line-height: 1.5; }
+  background: color-mix(in srgb, #F2C230 14%, transparent);
+  border: 1px solid color-mix(in srgb, #D4A73A 55%, transparent); font-size: 15px; line-height: 1.5; }
 .banner strong { font-family: 'Chakra Petch', sans-serif; text-transform: uppercase; letter-spacing: .06em; }
 .mini-coins { display: flex; flex-shrink: 0; }
 .mini-coins span { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #D4A73A; }
 .mini-coins span + span { margin-left: -8px; }
 .cm { display: grid; grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 6px; }
-.cm .h { font-size: 12px; font-weight: 600; color: #A6A3B0; display: flex; align-items: center;
-  justify-content: center; gap: 6px; }
-.cm .r { font-size: 13px; font-weight: 600; color: #D9D5E0; display: flex; align-items: center; gap: 8px; }
+.cm .h { font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: color-mix(in srgb, currentColor 72%, transparent); }
+.cm .r { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .cm .c { height: 60px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
-  font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 700; color: #FFFFFF; }
+  font-family: 'Chakra Petch', sans-serif; font-size: 22px; font-weight: 700; }
 .dot-coin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #D4A73A; flex-shrink: 0; }
 </style>
 """
@@ -262,7 +273,7 @@ def medal_card(name: str, pred: dict, latency_ms: float) -> str:
         f'<div class="coin-row{" on" if l == label else ""}">'
         f'<span class="coin" style="background:{MEDAL[l]};'
         f'{f"box-shadow:inset 0 0 0 5px rgba(0,0,0,.22),0 0 20px {MEDAL[l]}99" if l == label else ""}"></span>'
-        f'<span class="coin-label">{LABEL_ID[l]}<b>{pct(pred["probabilities"][l], 0)}</b></span></div>'
+        f'<span class="coin-label">{LABEL_ID[l]}<b>{pct(pred["probabilities"][l])}</b></span></div>'
         for l in LABELS
     )
     return (
@@ -271,7 +282,7 @@ def medal_card(name: str, pred: dict, latency_ms: float) -> str:
         f'{MODEL_NAMES[name]}</span><span class="mono muted">{latency}</span></div>'
         f'<div class="card-body"><div class="coins">{rows}</div>'
         '<div class="verdict"><span class="muted">Koin menyala</span>'
-        f'<span class="verdict-label" style="color:{MEDAL_TEXT[label]}">{LABEL_ID[label]}</span>'
+        f'<span class="verdict-label {label}">{LABEL_ID[label]}</span>'
         f'<span>Keyakinan <b class="mono">{pct(conf)}</b></span>'
         f'<div class="bar"><div style="width:{conf * 100:.1f}%;background:{MODEL_FILL[name]}"></div></div>'
         '</div></div></div>'
@@ -289,9 +300,12 @@ def confusion_html(name: str, matrix: list[list[int]]) -> str:
         cells.append(f'<span class="r"><i class="dot-coin" style="background:{MEDAL[LABELS[i]]}"></i>'
                      f'{LABEL_ID[LABELS[i]]}</span>')
         for j, v in enumerate(row):
-            border = "2px solid #D4A73A" if i == j else "1px solid #2A2A35"
+            share = v / total
+            border = ("2px solid #D4A73A" if i == j
+                      else "1px solid color-mix(in srgb, currentColor 14%, transparent)")
+            color = MODEL_STRONG_TEXT[name] if share > 0.5 else "inherit"
             cells.append(f'<span class="c" style="background:rgba({MODEL_RGB[name]},'
-                         f'{0.08 + v / total * 0.82:.3f});border:{border}">{v}</span>')
+                         f'{0.08 + share * 0.82:.3f});border:{border};color:{color}">{v}</span>')
     return (f'<div class="card-head" style="margin-bottom:10px"><span><i class="swatch" '
             f'style="background:{MODEL_FILL[name]}"></i>{MODEL_NAMES[name]}</span></div>'
             f'<div class="cm">{"".join(cells)}</div>')
@@ -301,7 +315,8 @@ def confusion_html(name: str, matrix: list[list[int]]) -> str:
 st.html(THEME_CSS)
 api_ok = bool(api_models())
 if api_ok:
-    backend, dot = f'API <span class="mono">{API_URL.split("//")[-1]}</span>', "#3FB54A"
+    backend = f'API <span class="mono">{html.escape(API_URL.split("//")[-1])}</span>'
+    dot = "#3FB54A"
 else:
     backend = "model lokal" + (" (API tidak terhubung)" if API_URL else "")
     dot = "#F2C230"
@@ -363,7 +378,8 @@ with tab_single:
                     f'<span style="background:{MEDAL[b]}"></span><span style="background:{MEDAL[i]}"></span></span>'
                     '<div><strong>Kombinasi tidak cocok.</strong> '
                     f'Baseline menyalakan koin <b>{LABEL_ID[b]}</b>, IndoBERT menyalakan koin '
-                    f'<b>{LABEL_ID[i]}</b>. Kalimat ironis sering mengecoh model yang hanya menghitung kata.'
+                    f'<b>{LABEL_ID[i]}</b>. Kalimat ironis atau ambigu sering mengecoh model yang hanya '
+                    'menghitung kata.'
                     '</div></div>'
                 )
 
@@ -435,7 +451,7 @@ with tab_batch:
         a.metric("Jumlah review", len(df))
         if "sepakat" in df:
             b.metric("Kombinasi cocok", pct(df["sepakat"].mean(), 0),
-                     f"{int(df['sepakat'].sum())} dari {len(df)} review", delta_color="off")
+                     f"{int(df['sepakat'].sum())} dari {len(df)} review", delta_color="off", delta_arrow="off")
         c.metric("Latensi total (" + " / ".join(MODEL_NAMES[m] for m in shown) + ")",
                  " / ".join(f"{batch['latency'][m]:.0f}" for m in shown) + " ms")
 
@@ -473,14 +489,22 @@ with tab_compare:
 
         n_test = sum(map(sum, base["confusion_matrix"]["matrix"]))
         st.html(f'<span class="kicker">Split test SmSA · {n_test} review</span>')
-        st.markdown(f"## IndoBERT unggul {poin(bert['macro_f1'] - base['macro_f1'])} macro-F1")
+        diff = bert["macro_f1"] - base["macro_f1"]
+        verdict = "unggul" if diff > 0 else "tertinggal" if diff < 0 else "imbang"
+        selisih = f" {poin(abs(diff))[1:]}" if diff else ""  # tanpa tanda +/-; arahnya sudah di kata kerja
+        st.markdown(f"## IndoBERT {verdict}{selisih} macro-F1")
         gains = {l: bert["report"][l]["f1-score"] - base["report"][l]["f1-score"] for l in LABELS}
         top = max(gains, key=gains.get)
         a, b, c, d = st.columns(4)
         a.metric("Macro-F1 IndoBERT", pct(bert["macro_f1"]), poin(bert["macro_f1"] - base["macro_f1"]) + " vs baseline")
         b.metric("Akurasi IndoBERT", pct(bert["accuracy"]), poin(bert["accuracy"] - base["accuracy"]) + " vs baseline")
-        c.metric("Macro-F1 baseline", pct(base["macro_f1"]), f"akurasi {pct(base['accuracy'])}", delta_color="off")
-        d.metric("Koin paling terdongkrak", LABEL_ID[top], poin(gains[top]) + " F1")
+        c.metric("Macro-F1 baseline", pct(base["macro_f1"]), f"akurasi {pct(base['accuracy'])}",
+                 delta_color="off", delta_arrow="off")
+        if gains[top] > 0:
+            d.metric("Koin paling terdongkrak", LABEL_ID[top], poin(gains[top]) + " F1")
+        else:
+            d.metric("Koin paling terdongkrak", "Tidak ada", "F1 IndoBERT tidak naik di kelas mana pun",
+                     delta_color="off", delta_arrow="off")
 
         f1_rows = [
             {"Model": MODEL_NAMES[m], "Metrik": name, "F1": val}

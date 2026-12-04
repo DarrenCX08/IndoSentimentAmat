@@ -33,7 +33,9 @@ User berkomunikasi dalam Bahasa Indonesia. Komentar kode dan teks UI juga berbah
 ```
 CI (`.github/workflows/ci.yml`): ruff + pytest dengan torch CPU, tanpa model IndoBERT;
 `tests/test_streamlit_app.py` adalah smoke test demo via `streamlit.testing`. CodeQL dan Dependabot
-juga aktif (Dependabot tidak menaikkan minor/major scikit-learn).
+juga aktif (Dependabot tidak menaikkan minor/major scikit-learn). `.python-version` (3.10) memberi
+tahu Dependabot versi Python proyek; job `Requirements HF Space` mengecek `deploy/hf_space/requirements.txt`
+dengan `pip install --dry-run`. Banyak paket terbaru (pandas 3, transformers ≥5.21, torch 2.15) butuh Python ≥3.11.
 
 Konfigurasi preview di `.claude/launch.json`: `sentiment-api` (port 8000) dan `streamlit-demo` (port 8501).
 

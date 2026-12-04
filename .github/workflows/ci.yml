@@ -30,6 +30,19 @@ jobs:
       - run: pip install ruff==0.17.6
       - run: ruff check --output-format=github .
 
+  hf-space-deps:
+    name: Requirements HF Space
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      # Hanya resolusi dependensi (tanpa memasang): memastikan deploy/hf_space/requirements.txt
+      # bisa dipasang di image Docker python:3.10-slim, mis. saat Dependabot menaikkan versi.
+      - run: pip install --dry-run --ignore-installed -r deploy/hf_space/requirements.txt
+
   test:
     name: Tes (pytest)
     runs-on: ubuntu-latest

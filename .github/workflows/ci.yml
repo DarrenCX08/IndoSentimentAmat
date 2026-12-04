@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Push baru ke PR yang sama membatalkan run lama yang masih jalan.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.10"  # sama dengan image Docker HF Space (python:3.10-slim)
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install ruff==0.17.6
+      - run: ruff check --output-format=github .
+
+  test:
+    name: Tes (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      # torch versi CPU dulu (jauh lebih kecil dari build CUDA); requirements.txt lalu
+      # menganggap torch==2.14.1 sudah terpenuhi oleh 2.14.1+cpu.
+      - name: Pasang dependensi
+        run: |
+          pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip check
+
+      # Model IndoBERT (476 MB) tidak ada di git, jadi tes IndoBERT di-skip; tes baseline,
+      # validasi input API, dan smoke test Streamlit tetap jalan.
+      - name: Jalankan pytest
+        run: pytest -q --junitxml=pytest-report.xml
+
+      - name: Ringkasan tes
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          p = Path("pytest-report.xml")
+          if not p.exists():
+              print("Laporan pytest tidak dibuat."); raise SystemExit
+          s = ET.parse(p).getroot()
+          s = s if s.tag == "testsuite" else s.find("testsuite")
+          t, f, e, k = (int(s.get(x, 0)) for x in ("tests", "failures", "errors", "skipped"))
+          print("### Hasil pytest\n\n| Total | Lulus | Gagal | Error | Di-skip |\n|---|---|---|---|---|")
+          print(f"| {t} | {t - f - e - k} | {f} | {e} | {k} |")
+          EOF

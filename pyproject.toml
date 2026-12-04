@@ -1,0 +1,18 @@
+# Konfigurasi alat pengembangan (ruff, pytest). Dependensi tetap dikelola di requirements.txt.
+
+[tool.ruff]
+target-version = "py310"
+line-length = 140
+extend-exclude = ["dist", "data"]
+
+[tool.ruff.lint]
+# E/W: pycodestyle, F: pyflakes, I: urutan import, B: bugbear, UP: sintaks Python modern.
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+    "E741",  # `l` dipakai sebagai nama variabel label di comprehension
+    "B905",  # zip() tanpa strict=: panjang list memang selalu sama
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

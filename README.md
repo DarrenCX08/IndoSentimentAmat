@@ -1,5 +1,8 @@
 # IndoSentimentAmat — Analisis Sentimen Review Bahasa Indonesia
 
+[![CI](https://github.com/DarrenCX08/IndoSentimentAmat/actions/workflows/ci.yml/badge.svg)](https://github.com/DarrenCX08/IndoSentimentAmat/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/DarrenCX08/IndoSentimentAmat/actions/workflows/codeql.yml/badge.svg)](https://github.com/DarrenCX08/IndoSentimentAmat/actions/workflows/codeql.yml)
+
 Klasifikasi sentimen (positif / netral / negatif) untuk review berbahasa Indonesia, yang
 membandingkan secara terukur dua pendekatan:
 
@@ -78,8 +81,10 @@ Tanpa GPU NVIDIA, pasang PyTorch versi CPU (`--index-url https://download.pytorc
 # Demo Streamlit (http://localhost:8501)
 .venv/Scripts/python.exe -m streamlit run app/streamlit_app.py
 
-# Tes
+# Tes dan lint (juga dijalankan GitHub Actions di setiap PR)
 .venv/Scripts/python.exe -m pytest -q
+.venv/Scripts/python.exe -m pip install ruff==0.17.6
+.venv/Scripts/python.exe -m ruff check .
 ```
 
 ### Contoh request API

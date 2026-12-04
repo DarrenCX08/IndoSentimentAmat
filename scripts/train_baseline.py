@@ -82,7 +82,7 @@ reports_dir.mkdir(exist_ok=True)
 (reports_dir / "baseline_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
 print(f"\nModel disimpan ke {MODEL_PATH.relative_to(ROOT)}")
-print(f"Metrik disimpan ke reports/baseline_metrics.json")
+print("Metrik disimpan ke reports/baseline_metrics.json")
 print(f"Waktu training: {train_seconds:.2f}s | inferensi: {infer_ms_per_sample:.3f} ms/sampel")
 
 # --- 4. Contoh prediksi ---

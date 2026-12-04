@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/", "/deploy/hf_space"]
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      python-deps:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Dikunci di 1.7.2 supaya models/baseline_tfidf_lr.joblib tetap bisa dimuat;
+      # naik versi berarti baseline harus dilatih ulang.
+      - dependency-name: scikit-learn
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

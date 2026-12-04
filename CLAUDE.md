@@ -28,8 +28,13 @@ User berkomunikasi dalam Bahasa Indonesia. Komentar kode dan teks UI juga berbah
 .venv/Scripts/python.exe scripts/compare.py                 # -> reports/comparison.md
 .venv/Scripts/python.exe -m uvicorn src.api:app --port 8000
 .venv/Scripts/python.exe -m streamlit run app/streamlit_app.py
-.venv/Scripts/python.exe -m pytest -q                       # ~20 detik, butuh model IndoBERT lokal
+.venv/Scripts/python.exe -m pytest -q                       # ~40 detik; tes IndoBERT di-skip kalau model tidak ada
+.venv/Scripts/python.exe -m ruff check .                    # lint; aturan di pyproject.toml
 ```
+CI (`.github/workflows/ci.yml`): ruff + pytest dengan torch CPU, tanpa model IndoBERT;
+`tests/test_streamlit_app.py` adalah smoke test demo via `streamlit.testing`. CodeQL dan Dependabot
+juga aktif (Dependabot tidak menaikkan minor/major scikit-learn).
+
 Konfigurasi preview di `.claude/launch.json`: `sentiment-api` (port 8000) dan `streamlit-demo` (port 8501).
 
 ## Tidak ada di git (lihat .gitignore)
